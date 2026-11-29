@@ -5,7 +5,7 @@ variables {
   model_filename                 = "model.gguf"
   llamacpp_api_key_secret_url    = "https://example.vault.azure.net/secrets/llama-key"
   proxy_api_key_secret_url       = "https://example.vault.azure.net/secrets/proxy-key"
-  function_storage_account_name = "llamaproxyteststorage"
+  storage_account_name_proxy     = "llamaproxyteststorage"
 }
 
 override_data {

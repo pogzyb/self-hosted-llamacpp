@@ -74,14 +74,14 @@ resource "azapi_resource" "storage_account" {
 resource "azapi_resource" "share" {
   type      = "Microsoft.Storage/storageAccounts/fileServices/shares@2024-01-01"
   name      = "${var.project_prefix}-models"
-  parent_id = "${azapi_resource.storage_account_models.id}/fileServices/default"
+  parent_id = "${azapi_resource.storage_account.id}/fileServices/default"
   body = {
     properties = { enabledProtocols = "SMB" }
   }
 }
 
 resource "azurerm_role_assignment" "storage_access" {
-  scope                            = azapi_resource.storage_account_models.id
+  scope                            = azapi_resource.storage_account.id
   role_definition_name             = "Storage File Data SMB MI Admin"
   principal_id                     = azapi_update_resource.environment.output.identity.principalId
   principal_type                   = "ServicePrincipal"

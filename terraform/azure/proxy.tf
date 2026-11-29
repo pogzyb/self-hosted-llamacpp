@@ -75,7 +75,7 @@ resource "azapi_resource" "function_app" {
             { name = "AzureWebJobsStorage__clientId", value = azurerm_user_assigned_identity.proxy.client_id },
             { name = "API_KEY", secretRef = "proxy-api-key" },
             { name = "LLAMACPP_API_KEY", secretRef = "llamacpp-api-key" },
-            { name = "LLAMACPP_ENDPOINT", value = "https://${azapi_resource.server.output.properties.configuration.ingress.fqdn}" },
+            { name = "LLAMACPP_ENDPOINT", value = "https://${azapi_resource.app.output.properties.configuration.ingress.fqdn}" },
           ]
           resources = {
             cpu    = 0.5
