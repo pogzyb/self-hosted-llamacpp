@@ -1,26 +1,41 @@
 variable "resource_group_name" {
   type    = string
-  default = "rg-acagpus"
+  default = "rg-selfhostedllamacpp"
 }
 
-variable "environment_name" {
-  type    = string
-  default = "acagpus"
-}
-
-variable "registry_name" {
-  type    = string
-  default = "images"
-}
-
-variable "registry_resource_group_name" {
+variable "project_prefix" {
   type        = string
-  description = "Resource group containing the existing container registry."
+  description = "Project prefix used for resource naming."
+  default     = "selfhostedllamacpp"
 }
 
-variable "storage_account_name" {
+variable "container_app_environment_name" {
   type    = string
-  default = "acagpusmodelstorage"
+  default = "selfhostedllamacpp"
+}
+
+variable "llamacpp_image" {
+  type        = string
+  description = "Public GHCR image for the CUDA-enabled llama.cpp server."
+  default     = "ghcr.io/ggml-org/llama.cpp:server-cuda"
+}
+
+variable "proxy_image" {
+  type        = string
+  description = "Public GHCR image containing the API-key proxy."
+  default     = "ghcr.io/pogzyb/self-hosted-llamacpp/proxy:latest-azure"
+}
+
+variable "storage_account_name_models" {
+  type    = string
+  default = "selfhostedllamacppmodels"
+  description = "Name of the storage account for the GGUF models used by the llama.cpp server."
+}
+
+variable "storage_account_name_proxy" {
+  type    = string
+  default = "selfhostedllamacppproxy"
+  description = "Name of the storage account for the proxy function app."
 }
 
 variable "model_filename" {
@@ -40,26 +55,6 @@ variable "llamacpp_api_key_secret_url" {
   validation {
     condition     = can(regex("^https://[a-zA-Z0-9.-]+/secrets/[a-zA-Z0-9-]+(/[a-zA-Z0-9]+)?$", var.llamacpp_api_key_secret_url))
     error_message = "llamacpp_api_key_secret_url must be an HTTPS Key Vault secret URI."
-  }
-}
-
-variable "function_app_name" {
-  type        = string
-  description = "Name of the function proxy Container App."
-
-  validation {
-    condition     = can(regex("^[a-z][a-z0-9-]{0,30}[a-z0-9]$", var.function_app_name)) && !strcontains(var.function_app_name, "--")
-    error_message = "function_app_name must be 2-32 lowercase letters, digits or hyphens, starting with a letter, ending with a letter or digit, and without consecutive hyphens."
-  }
-}
-
-variable "function_storage_account_name" {
-  type        = string
-  description = "Globally unique storage account name for the Function App."
-
-  validation {
-    condition     = can(regex("^[a-z0-9]{3,24}$", var.function_storage_account_name))
-    error_message = "function_storage_account_name must contain 3-24 lowercase letters or digits."
   }
 }
 

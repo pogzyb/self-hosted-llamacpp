@@ -5,7 +5,7 @@ output "hostname" {
 
 output "identity_principal_id" {
   description = "Principal ID to grant access to the Key Vault secret."
-  value       = azurerm_user_assigned_identity.registry.principal_id
+  value       = azurerm_user_assigned_identity.server.principal_id
 }
 
 output "function_hostname" {

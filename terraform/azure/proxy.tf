@@ -1,12 +1,12 @@
 resource "azurerm_user_assigned_identity" "proxy" {
-  name                = "${var.function_app_name}-identity"
+  name                = "${var.project_prefix}-proxy-identity"
   resource_group_name = data.azurerm_resource_group.existing.name
   location            = data.azurerm_resource_group.existing.location
 }
 
 resource "azapi_resource" "function_storage" {
   type      = "Microsoft.Storage/storageAccounts@2024-01-01"
-  name      = var.function_storage_account_name
+  name      = var.storage_account_name_proxy
   parent_id = data.azurerm_resource_group.existing.id
   location  = data.azurerm_resource_group.existing.location
   body = {
@@ -28,17 +28,9 @@ resource "azurerm_role_assignment" "function_storage" {
   skip_service_principal_aad_check = true
 }
 
-resource "azurerm_role_assignment" "proxy_registry_pull" {
-  scope                            = data.azurerm_container_registry.existing.id
-  role_definition_name             = "AcrPull"
-  principal_id                     = azurerm_user_assigned_identity.proxy.principal_id
-  principal_type                   = "ServicePrincipal"
-  skip_service_principal_aad_check = true
-}
-
 resource "azapi_resource" "function_app" {
   type      = "Microsoft.App/containerApps@2025-07-01"
-  name      = var.function_app_name
+  name      = "${var.project_prefix}-proxy"
   parent_id = data.azurerm_resource_group.existing.id
   location  = data.azapi_resource.environment.location
 
@@ -60,10 +52,6 @@ resource "azapi_resource" "function_app" {
           targetPort    = 80
           transport     = "http"
         }
-        registries = [{
-          server   = data.azurerm_container_registry.existing.login_server
-          identity = azurerm_user_assigned_identity.proxy.id
-        }]
         secrets = [
           {
             name        = "proxy-api-key"
@@ -79,15 +67,15 @@ resource "azapi_resource" "function_app" {
       }
       template = {
         containers = [{
-          name  = var.function_app_name
-          image = "${data.azurerm_container_registry.existing.login_server}/llamacpp:proxy"
+          name  = "${var.project_prefix}-proxy"
+          image = var.proxy_image
           env = [
-            { name = "AzureWebJobsStorage__accountName", value = var.function_storage_account_name },
+            { name = "AzureWebJobsStorage__accountName", value = var.storage_account_name_proxy },
             { name = "AzureWebJobsStorage__credential", value = "managedidentity" },
             { name = "AzureWebJobsStorage__clientId", value = azurerm_user_assigned_identity.proxy.client_id },
             { name = "API_KEY", secretRef = "proxy-api-key" },
-            { name = "INFERENCE_API_KEY", secretRef = "llamacpp-api-key" },
-            { name = "INFERENCE_ENDPOINT", value = "https://${azapi_resource.app.output.properties.configuration.ingress.fqdn}" },
+            { name = "LLAMACPP_API_KEY", secretRef = "llamacpp-api-key" },
+            { name = "LLAMACPP_ENDPOINT", value = "https://${azapi_resource.server.output.properties.configuration.ingress.fqdn}" },
           ]
           resources = {
             cpu    = 0.5
@@ -105,7 +93,6 @@ resource "azapi_resource" "function_app" {
   depends_on = [
     azapi_update_resource.environment,
     azurerm_role_assignment.function_storage,
-    azurerm_role_assignment.proxy_registry_pull,
   ]
 
   lifecycle {

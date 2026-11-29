@@ -18,23 +18,23 @@ import (
 
 func newProxy(apiKey, backendKey, endpoint string) (http.Handler, error) {
 	if apiKey == "" || backendKey == "" {
-		return nil, fmt.Errorf("API_KEY and INFERENCE_API_KEY must be set")
+		return nil, fmt.Errorf("PROXY_API_KEY and LLAMACPP_API_KEY must be set")
 	}
 	if apiKey == backendKey {
-		return nil, fmt.Errorf("API_KEY and INFERENCE_API_KEY must be different")
+		return nil, fmt.Errorf("PROXY_API_KEY and LLAMACPP_API_KEY must be different")
 	}
 	if strings.ContainsAny(backendKey, " \t\r\n,") {
-		return nil, fmt.Errorf("INFERENCE_API_KEY must be a single key without whitespace")
+		return nil, fmt.Errorf("LLAMACPP_API_KEY must be a single key without whitespace")
 	}
 	target, err := url.Parse(endpoint)
 	if err != nil || target == nil || target.Host == "" || target.User != nil ||
 		(target.Path != "" && target.Path != "/") || target.RawQuery != "" || target.Fragment != "" {
-		return nil, fmt.Errorf("INFERENCE_ENDPOINT must be an origin URL without credentials, path, query, or fragment")
+		return nil, fmt.Errorf("LLAMACPP_ENDPOINT must be an origin URL without credentials, path, query, or fragment")
 	}
 	if target.Scheme != "https" {
 		ip := net.ParseIP(target.Hostname())
 		if target.Scheme != "http" || (target.Hostname() != "localhost" && (ip == nil || !ip.IsLoopback())) {
-			return nil, fmt.Errorf("INFERENCE_ENDPOINT must use HTTPS except on loopback")
+			return nil, fmt.Errorf("LLAMACPP_ENDPOINT must use HTTPS except on loopback")
 		}
 	}
 
@@ -48,7 +48,7 @@ func newProxy(apiKey, backendKey, endpoint string) (http.Handler, error) {
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			log.Printf("inference proxy request failed: %v", err)
-			http.Error(w, "Inference endpoint unavailable", http.StatusBadGateway)
+			http.Error(w, "llama.cpp endpoint unavailable", http.StatusBadGateway)
 		},
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -67,7 +67,7 @@ func newProxy(apiKey, backendKey, endpoint string) (http.Handler, error) {
 }
 
 func main() {
-	proxy, err := newProxy(os.Getenv("API_KEY"), os.Getenv("INFERENCE_API_KEY"), os.Getenv("INFERENCE_ENDPOINT"))
+	proxy, err := newProxy(os.Getenv("API_KEY"), os.Getenv("LLAMACPP_API_KEY"), os.Getenv("LLAMACPP_ENDPOINT"))
 	if err != nil {
 		log.Fatal(err)
 	}
