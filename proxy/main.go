@@ -11,9 +11,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
-
-	"github.com/azure/azure-functions-golang-worker/sdk"
-	"github.com/azure/azure-functions-golang-worker/worker"
+	"time"
 )
 
 func newProxy(apiKey, backendKey, endpoint string) (http.Handler, error) {
@@ -72,19 +70,22 @@ func main() {
 		log.Fatal(err)
 	}
 
-	app := sdk.FunctionApp()
-	app.HTTP("healthz", func(w http.ResponseWriter, r *http.Request) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
 		fmt.Fprint(w, "OK\n")
-	},
-		sdk.WithRoute("healthz"),
-		sdk.WithMethods("GET"),
-		sdk.WithAuth("anonymous"),
-	)
-	app.HTTP("proxy", proxy.ServeHTTP,
-		sdk.WithRoute("{*path}"),
-		sdk.WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"),
-		sdk.WithAuth("anonymous"),
-	)
-	worker.Start(app)
+	})
+	mux.Handle("/", proxy)
+
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	log.Printf("listening on %s", srv.Addr)
+	log.Fatal(srv.ListenAndServe())
 }

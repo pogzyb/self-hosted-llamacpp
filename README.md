@@ -2,7 +2,7 @@
 
 Run a llama.cpp model on Azure Container Apps serverless GPU infrastructure.
 
-The public-facing proxy is a lightweight Azure Functions Container App. It checks
+The public-facing proxy is a lightweight generic Go reverse-proxy container (standard library only; listens on `PORT`, default 8080). It checks
 `X-API-KEY` before forwarding a request and runs without waking the internal
 llama.cpp app when authentication fails. Both apps can scale to zero.
 
@@ -10,7 +10,7 @@ llama.cpp app when authentication fails. Both apps can scale to zero.
 
 - The inference app uses `ghcr.io/ggml-org/llama.cpp:server-cuda`.
 - Releases of this repository publish the proxy from
-  [`proxy/azure/Dockerfile`](proxy/azure/Dockerfile) to
+  [`proxy/Dockerfile`](proxy/Dockerfile) to
   `ghcr.io/pogzyb/self-hosted-llamacpp/proxy`.
 
 After the first proxy release, make the GHCR package public. Container Apps
@@ -72,7 +72,7 @@ llamacpp_api_key_secret_url      = "https://vault.vault.azure.net/secrets/llamac
 proxy_api_key_secret_url         = "https://vault.vault.azure.net/secrets/proxy-api-key"
 storage_account_name_models      = "uniquemodelstorage"
 storage_account_name_proxy       = "uniqueproxystorage"
-proxy_image                      = "ghcr.io/pogzyb/self-hosted-llamacpp/proxy:v1.0.0-azure"
+proxy_image                      = "ghcr.io/pogzyb/self-hosted-llamacpp/proxy:v1.0.0"
 ```
 
 Use the values printed by the setup script for the group, environment and
@@ -109,10 +109,10 @@ the proxy secret in the `X-API-KEY` header. The proxy health endpoint,
 
 ## Proxy development
 
-Run the Go tests from the Azure proxy directory:
+Run the Go tests from the proxy directory:
 
 ```sh
-cd proxy/azure
+cd proxy
 go test ./...
 ```
 
