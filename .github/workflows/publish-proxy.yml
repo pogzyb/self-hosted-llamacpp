@@ -34,7 +34,7 @@ jobs:
 
       - uses: docker/build-push-action@v6
         with:
-          context: proxy
+          context: proxy/azure
           push: true
           platforms: linux/amd64
           tags: ${{ steps.metadata.outputs.tags }}
