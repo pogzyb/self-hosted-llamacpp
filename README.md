@@ -10,7 +10,7 @@ llama.cpp app when authentication fails. Both apps can scale to zero.
 
 - The inference app uses `ghcr.io/ggml-org/llama.cpp:server-cuda`.
 - Releases of this repository publish the proxy from
-  [`proxy/azure/Dockerfile`](proxy/azure/Dockerfile) to
+  [`proxy/Dockerfile`](proxy/Dockerfile) to
   `ghcr.io/pogzyb/self-hosted-llamacpp/proxy`.
 
 After the first proxy release, make the GHCR package public. Container Apps
@@ -109,11 +109,12 @@ the proxy secret in the `X-API-KEY` header. The proxy health endpoint,
 
 ## Proxy development
 
-Run the Go tests from the Azure proxy directory:
+Run the Python tests from the proxy directory:
 
 ```sh
-cd proxy/azure
-go test ./...
+cd proxy
+pip install -r requirements.txt
+python -m unittest
 ```
 
 The proxy validates configuration at startup and expects `API_KEY`,
