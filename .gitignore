@@ -1,6 +1,11 @@
+.venv/
+.ruff_cache/
+
+# tf lock
+*.lock.hcl
+
 # Local .terraform directories
 .terraform/
-.venv/
 
 # .tfstate files
 *.tfstate
