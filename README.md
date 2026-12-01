@@ -109,11 +109,12 @@ the proxy secret in the `X-API-KEY` header. The proxy health endpoint,
 
 ## Proxy development
 
-Run the Go tests from the Azure proxy directory:
+Run the Python tests from the Azure proxy directory:
 
 ```sh
 cd proxy/azure
-go test ./...
+pip install -r requirements.txt
+python -m unittest
 ```
 
 The proxy validates configuration at startup and expects `API_KEY`,

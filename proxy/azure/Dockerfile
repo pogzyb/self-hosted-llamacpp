@@ -1,17 +1,12 @@
-FROM golang:1.27.0-bookworm@sha256:ded31c68586d2e49e760acc2e65a884b23d032e9bbbed0ae0c55abd3fcaf4452 AS build
+# To enable ssh & remote debugging on app service change the base image to the one below
+# FROM mcr.microsoft.com/azure-functions/python:4-python3.13-appservice
+FROM mcr.microsoft.com/azure-functions/python:4-python3.13
 
-WORKDIR /src
-COPY go.mod go.sum ./
-RUN go mod download
-COPY *.go ./
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
-    go build -mod=readonly -trimpath -ldflags="-s -w" -o /out/app .
+ENV AzureWebJobsScriptRoot=/home/site/wwwroot \
+    AzureFunctionsJobHost__Logging__Console__IsEnabled=true \
+    PYTHON_ENABLE_INIT_INDEXING=1
 
-FROM mcr.microsoft.com/azure-functions/base:4.0-slim
+COPY requirements.txt /
+RUN pip install -r /requirements.txt
 
-WORKDIR /home/site/wwwroot
-COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --from=build --chmod=0555 /out/app ./app
-COPY host.json ./
-USER 10001:10001
-ENTRYPOINT ["/home/site/wwwroot/app"]
+COPY . /home/site/wwwroot
