@@ -10,12 +10,13 @@ data "azapi_resource" "environment" {
 }
 
 locals {
-  app_name       = "${var.project_prefix}-server"
-  profile_name   = "gpu-a100"
-  profile_type   = "Consumption-GPU-NC24-A100"
-  storage_name   = var.storage_account_name_models
-  mount_path     = "/models"
-  profiles       = try(data.azapi_resource.environment.output.properties.workloadProfiles, null) == null ? [] : data.azapi_resource.environment.output.properties.workloadProfiles
+  app_name     = "${var.project_prefix}-server"
+  profile_name = "gpu-a100"
+  profile_type = "Consumption-GPU-NC24-A100"
+  storage_name = var.storage_account_name_models
+  mount_path   = "/models"
+  # Avoid conditional collection coercion, which turns profile booleans and numbers into strings.
+  profiles       = try([for p in data.azapi_resource.environment.output.properties.workloadProfiles : p], [])
   matching       = [for p in local.profiles : p if lower(p.name) == lower(local.profile_name)]
   identity_ids   = try(keys(data.azapi_resource.environment.output.identity.userAssignedIdentities), [])
   identity_type  = length(local.identity_ids) > 0 ? "SystemAssigned, UserAssigned" : "SystemAssigned"
@@ -28,10 +29,12 @@ resource "azurerm_user_assigned_identity" "server" {
   location            = data.azurerm_resource_group.existing.location
 }
 
-resource "azapi_update_resource" "environment" {
+resource "azapi_resource_action" "environment" {
   type        = "Microsoft.App/managedEnvironments@2025-01-01"
   resource_id = data.azapi_resource.environment.id
+  method      = "PATCH"
   body = {
+    location = data.azapi_resource.environment.location
     identity = {
       type                   = local.identity_type
       userAssignedIdentities = { for id in local.identity_ids : id => {} }
@@ -40,8 +43,6 @@ resource "azapi_update_resource" "environment" {
       workloadProfiles = concat(local.profiles, length(local.matching) == 0 ? [local.profile_to_add] : [])
     }
   }
-  response_export_values = ["identity.principalId"]
-
   lifecycle {
     precondition {
       condition     = length(local.profiles) > 0
@@ -52,6 +53,13 @@ resource "azapi_update_resource" "environment" {
       error_message = "The existing gpu-a100 workload profile has a different type."
     }
   }
+}
+
+data "azapi_resource" "environment_updated" {
+  type                   = "Microsoft.App/managedEnvironments@2025-01-01"
+  resource_id            = data.azapi_resource.environment.id
+  response_export_values = ["identity.principalId"]
+  depends_on             = [azapi_resource_action.environment]
 }
 
 resource "azapi_resource" "storage_account" {
@@ -83,7 +91,7 @@ resource "azapi_resource" "share" {
 resource "azurerm_role_assignment" "storage_access" {
   scope                            = azapi_resource.storage_account.id
   role_definition_name             = "Storage File Data SMB MI Admin"
-  principal_id                     = azapi_update_resource.environment.output.identity.principalId
+  principal_id                     = data.azapi_resource.environment_updated.output.identity.principalId
   principal_type                   = "ServicePrincipal"
   skip_service_principal_aad_check = true
 }
@@ -162,7 +170,9 @@ resource "azapi_resource" "app" {
   }
   response_export_values = ["properties.configuration.ingress.fqdn"]
   depends_on = [
-    azapi_update_resource.environment,
+    azapi_resource_action.environment,
     azapi_resource.environment_storage,
+    azurerm_role_assignment.secret_access,
+    azurerm_key_vault_access_policy.secret_access,
   ]
 }

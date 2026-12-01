@@ -91,13 +91,15 @@ resource "azapi_resource" "function_app" {
   }
   response_export_values = ["properties.configuration.ingress.fqdn"]
   depends_on = [
-    azapi_update_resource.environment,
+    azapi_resource_action.environment,
     azurerm_role_assignment.function_storage,
+    azurerm_role_assignment.secret_access,
+    azurerm_key_vault_access_policy.secret_access,
   ]
 
   lifecycle {
     precondition {
-      condition     = var.proxy_api_key_secret_url != var.llamacpp_api_key_secret_url
+      condition     = lower("${local.secret_vaults.proxy}/${local.secret_names.proxy}") != lower("${local.secret_vaults.llamacpp}/${local.secret_names.llamacpp}")
       error_message = "The proxy and backend API keys must use different Key Vault secrets."
     }
   }

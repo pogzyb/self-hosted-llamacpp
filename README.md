@@ -50,10 +50,8 @@ If Key Vault returns an RBAC authorization error, the script offers to assign
 `Key Vault Secrets Officer` to the signed-in identity at vault scope and waits
 up to two minutes for propagation. This requires permission to create role
 assignments. Alternatively, decline and ask an administrator to grant access
-before rerunning. Other errors, including access-policy and firewall errors,
-must be resolved separately. Existing vaults keep their current access model;
-for an access-policy vault, grant the app identities secret `get` access
-instead of the RBAC assignments shown below.
+before rerunning. other errors, including access-policy and firewall errors,
+must be resolved separately. Existing vaults keep their current access model.
 
 The script prints Terraform variable values, not keys. New keys are entered
 without terminal echo and temporarily stored in private files for Azure CLI.
@@ -78,29 +76,47 @@ proxy_image                      = "ghcr.io/pogzyb/self-hosted-llamacpp/proxy:v1
 Use the values printed by the setup script for the group, environment and
 secret URLs. Both storage account names must be globally unique.
 
-Create the managed identities first, then grant the server identity access to
-the backend secret and the proxy identity access to both secrets. Replace the
-vault and secret names below with the names used during setup:
+Both secret URLs must refer to accessible Key Vaults in the configured Azure
+subscription. Terraform finds the vaults without reading secret values and
+grants the server identity access to the backend secret and the proxy identity
+access to both secrets. RBAC-enabled vaults receive secret-scoped `Key Vault
+Secrets User` role assignments. Legacy access-policy vaults receive `Get`
+policies, which grant access to all secrets in each vault. The deploying
+identity must be able to read the vaults and create these assignments or
+policies. Ensure network rules also allow Container Apps to reach the vaults.
+
+Initialize, create the grants first, and allow time for Azure permissions to
+propagate:
 
 ```sh
 terraform init
-terraform apply -target=azurerm_user_assigned_identity.server -target=azurerm_user_assigned_identity.proxy
-VAULT_ID=$(az keyvault show --name "<vault-name>" --query id -o tsv)
-SERVER_ID=$(terraform output -raw identity_principal_id)
-PROXY_ID=$(terraform output -raw function_identity_principal_id)
-az role assignment create --assignee-object-id "$SERVER_ID" --assignee-principal-type ServicePrincipal \
-  --role "Key Vault Secrets User" --scope "$VAULT_ID/secrets/<llamacpp-secret-name>"
-az role assignment create --assignee-object-id "$PROXY_ID" --assignee-principal-type ServicePrincipal \
-  --role "Key Vault Secrets User" --scope "$VAULT_ID/secrets/<llamacpp-secret-name>"
-az role assignment create --assignee-object-id "$PROXY_ID" --assignee-principal-type ServicePrincipal \
-  --role "Key Vault Secrets User" --scope "$VAULT_ID/secrets/<proxy-secret-name>"
+terraform apply -target=azurerm_role_assignment.secret_access -target=azurerm_key_vault_access_policy.secret_access
 ```
 
-After role assignments propagate, apply the full deployment:
+Then apply the full deployment:
 
 ```sh
 terraform apply
 ```
+
+Pass `-var-file=inputs.tfvars` to both commands if using that variables file.
+If secret access still fails immediately after grants are created, allow more
+time for propagation and retry. A failed app may be marked for replacement;
+review the plan before applying.
+
+If a previous deployment already created the same role assignments or access
+policies outside Terraform, import them into the corresponding
+`azurerm_role_assignment.secret_access` or
+`azurerm_key_vault_access_policy.secret_access` instances before applying.
+Review imported access policies carefully: Terraform manages their complete
+permissions, and this configuration specifies only secret `Get`.
+
+The existing environment is patched to enable its system-assigned identity and
+GPU workload profile without replacing its logging configuration. The patch
+action does not monitor those properties for external drift and is not undone
+by `terraform destroy`. If they are changed outside Terraform, review the plan
+and re-run the patch with
+`terraform apply -replace=azapi_resource_action.environment`.
 
 The backend Container App remains internal to the Container Apps environment.
 Send inference requests to the public `function_hostname` output and include
