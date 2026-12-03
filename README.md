@@ -1,4 +1,4 @@
-# self-hosted-llamacpp
+# 🏗️ self-hosted-llamacpp
 
 Run a llama.cpp model on Azure Container Apps serverless GPU infrastructure.
 
